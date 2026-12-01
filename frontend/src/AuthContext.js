@@ -41,6 +41,7 @@ export function AuthProvider({ children }) {
   // Live updates (prd.md 17.1): one event stream while logged in. Each event adds 1 to its counter;
   // pages pass a counter to useRemote, which re-fetches when it changes.
   const [versions, setVersions] = useState({ booking: 0, catalog: 0 });
+  const [live, setLive] = useState(false); // true while the event stream is open (navbar dot)
   const userId = user?._id;
   useEffect(() => {
     if (!userId) return;
@@ -49,11 +50,13 @@ export function AuthProvider({ children }) {
     function connect() {
       source = new EventSource("/api/events");
       source.onopen = () => {
+        setLive(true);
         // Events sent while we were disconnected are lost, so re-fetch everything once.
         if (dropped) setVersions((old) => ({ booking: old.booking + 1, catalog: old.catalog + 1 }));
         dropped = false;
       };
       source.onerror = () => {
+        setLive(false);
         dropped = true;
         // The browser retries by itself, except after an error response (for example the
         // backend restarting behind the Vite proxy); then we reconnect ourselves.
@@ -63,12 +66,12 @@ export function AuthProvider({ children }) {
       source.addEventListener("catalog", () => bump("catalog"));
     }
     connect();
-    return () => { clearTimeout(retry); source.close(); };
+    return () => { clearTimeout(retry); source.close(); setLive(false); };
   }, [userId]);
   async function logout() {
     await api("/api/auth/logout", { method: "POST" });
     setUser(null);
   }
-  return e(AuthContext.Provider, { value: { user, setUser, loading, logout, versions } }, children);
+  return e(AuthContext.Provider, { value: { user, setUser, loading, logout, versions, live } }, children);
 }
 export function useAuth() { return useContext(AuthContext); }

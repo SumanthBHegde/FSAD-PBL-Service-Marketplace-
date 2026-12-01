@@ -1,10 +1,17 @@
 :root { --ink: #263c34; --paper: #f9f6ef; --rule: #c9c4b5; --brick: #91472b; }
 body { background: var(--paper); color: var(--ink); font-family: system-ui, sans-serif; }
-.site-nav { background: var(--ink); min-height: 64px; border-bottom: 4px solid #d1a46e; gap: .5rem; flex-wrap: wrap; }
+.site-nav { background: var(--ink); min-height: 64px; border-bottom: 4px solid #d1a46e; gap: .5rem; transition: min-height .2s, box-shadow .2s; }
+.site-nav.scrolled { min-height: 52px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
 .navbar-brand, h1, h2, h3, h5 { font-family: Georgia, serif; }
-.navbar-brand { font-size: 1.65rem; }
-.site-nav .nav-link { color: #f3efdf; }
-.account-link { margin-left: auto; }
+.navbar-brand { font-size: 1.65rem; transition: font-size .2s; }
+.site-nav.scrolled .navbar-brand { font-size: 1.35rem; }
+.site-nav .nav-link, .site-menu .nav-link { color: #f3efdf; }
+.site-nav .nav-link.active, .site-menu .nav-link.active { text-decoration: underline 2px #d1a46e; text-underline-offset: 6px; }
+.site-menu { background: var(--ink); color: #f3efdf; }
+.live-dot { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: #9a9a8f; vertical-align: middle; }
+.live-dot.on { background: #5fd38a; box-shadow: 0 0 0 3px rgba(95, 211, 138, .25); }
+.btn.back-to-top { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1020; width: 2.75rem; height: 2.75rem; border-radius: 50%; box-shadow: 0 4px 12px rgba(0, 0, 0, .2); }
+:focus-visible { outline: 3px solid #d1a46e; outline-offset: 2px; }
 main.container { max-width: 1120px; padding-bottom: 3rem; }
 .directory-head { border-block: 1px solid var(--rule); padding: clamp(2rem, 6vw, 5rem) 0; }
 .directory h1 { max-width: 15ch; font-size: clamp(3.1rem, 7vw, 6rem); line-height: .99; letter-spacing: -.045em; margin: 0 0 2rem; }
@@ -19,8 +26,10 @@ main.container { max-width: 1120px; padding-bottom: 3rem; }
 .service-entry > div { flex: 1; }
 .service-entry h3, .service-entry p { margin-bottom: .25rem; }
 .session-choice { max-width: 40rem; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
 @media (max-width: 600px) {
-  .site-nav .navbar-nav { order: 1; width: 100%; }
   .results-head, .service-entry { flex-wrap: wrap; }
   .service-entry > div { flex-basis: 100%; }
 }
