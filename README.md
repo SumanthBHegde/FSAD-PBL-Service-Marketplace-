@@ -34,6 +34,38 @@ The home page shows "API ok, database connected" when everything is running.
 
 Admin login (after seeding): the `ADMIN_EMAIL` / `ADMIN_PASSWORD` values in `backend/.env`.
 
+## Run the latest build (Docker image)
+
+No Node.js or source code needed, only Docker. Every merge into `main` publishes a new image, and
+running the script again updates to it.
+
+```bash
+# Needs compose.app.yml, run.sh (or run.ps1) and .env in one folder, e.g. a clone of this repo
+cp .env.example .env      # then set JWT_SECRET, ADMIN_PASSWORD and, for demo data, DEMO_PASSWORD
+./run.sh                  # Windows PowerShell: .\run.ps1
+```
+
+The app opens at http://localhost:8080 (change `APP_PORT` in `.env`). On every start the image
+creates whatever is missing: the admin account, the 6 services (only into an empty catalog) and,
+when `DEMO_PASSWORD` is set, 3 approved demo professionals (`ravi.kumar@homeease.demo`,
+`suresh.babu@homeease.demo`, `meena.iyer@homeease.demo`) covering PIN 560001. Data is kept in the
+`homeease-data` Docker volume across updates. To run an older build, set `IMAGE_TAG=sha-<commit>`.
+
+On a server reached over plain `http://` (no HTTPS), set `NODE_ENV=development` in `.env`;
+otherwise browsers drop the Secure login cookie and login fails.
+
+## CI/CD
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every pull request and every push
+to `main`:
+
+1. **test**: backend tests against a MongoDB service container, then the frontend build and
+   `npm audit --audit-level=high`.
+2. **image**: builds the [Dockerfile](Dockerfile) for `linux/amd64` and `linux/arm64`. Pull
+   requests only build it; a push to `main` also pushes `ghcr.io/sumukha-rao/homeease` with the
+   tags `latest` and `sha-<commit>`. It logs in with the built-in `GITHUB_TOKEN`, so no secrets
+   are needed.
+
 ## Project structure
 
 ```
@@ -127,8 +159,8 @@ rejected. Production HTTPS deployments should set `NODE_ENV=production` to use S
 The Docker database port is bound to localhost. Registration normalizes email addresses and
 rejects passwords beyond bcrypt's 72-byte limit rather than silently truncating them.
 
-A professional approved in another session can use **Refresh bookings** on the jobs page;
-the API checks the current approval status. Concurrent admin edits return a conflict instead
+When an admin approves a professional, the professional's open pages update at once through
+the live event stream; the API also checks the current approval status on every request. Concurrent admin edits return a conflict instead
 of overwriting another edit and potentially invalidating the service price range.
 
 Reviews are stored on bookings, while professional rating totals are updated in a separate

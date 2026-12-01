@@ -530,6 +530,11 @@ export default function Services() {
   one teammate reviews.
 - Pull `main` before starting work and before opening a pull request.
 - Never commit `.env` or `node_modules/`.
+- CI/CD (`.github/workflows/ci.yml`): every pull request runs the backend tests (with a MongoDB
+  service container), the frontend build and `npm audit`, and checks that the Docker image builds.
+  Every push to `main` also publishes the image `ghcr.io/sumukha-rao/homeease` (`latest` and
+  `sha-<commit>`, amd64 and arm64). `run.sh` / `run.ps1` with `compose.app.yml` pull and run it
+  with MongoDB on any machine with Docker (see the README).
 
 ## 16. Not in this version
 
