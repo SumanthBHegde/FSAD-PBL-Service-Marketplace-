@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { addClient } from "../utils/live.js";
 
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
@@ -100,6 +101,14 @@ export async function logout(req, res) {
 // GET /api/auth/me  -> current user
 export async function me(req, res) {
   res.json(req.user);
+}
+
+// GET /api/events  -> keep the response open and push change notices (Server-Sent Events)
+export function events(req, res) {
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+  res.flushHeaders();
+  res.write("retry: 3000\n\n"); // the browser reconnects after 3 s if the stream drops
+  addClient(req.user, res);
 }
 
 // GET /api/admin/pros?status=pending

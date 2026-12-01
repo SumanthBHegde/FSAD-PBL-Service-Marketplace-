@@ -10,6 +10,7 @@ router.post("/auth/login", ctrl.login);
 router.post("/auth/logout", ctrl.logout);
 router.post("/auth/logout-others", protect, ctrl.logoutOthers);
 router.get("/auth/me", protect, ctrl.me);
+router.get("/events", protect, ctrl.events);
 
 router.get("/admin/pros", protect, allow("admin"), ctrl.listPros);
 router.patch("/admin/pros/:id", protect, allow("admin"), ctrl.setApproval);
