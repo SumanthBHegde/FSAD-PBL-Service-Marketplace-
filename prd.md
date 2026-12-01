@@ -33,6 +33,8 @@ everything else is a simple, standard version of the feature.
 | Auth | bcrypt (salted hash) + JWT in an HttpOnly cookie |
 | Language | JavaScript, ES modules (`import` / `export`), `async/await` |
 | Validation / tests | Mongoose schema validation + a few `if` checks; manual testing with Postman |
+| UI libraries (phase 2) | `react-bootstrap` (modal, toast, badge, skeleton), `motion` (scroll and list animation), `bootstrap-icons`; see section 17 |
+| Live updates (phase 2) | Server-Sent Events: `GET /api/events` + browser `EventSource`, no library; see section 17 |
 
 ## 2. Coding conventions
 
@@ -268,6 +270,7 @@ All routes are under `/api`. Owner shown per group.
 | GET | `/api/auth/me` | Logged in | Current user |
 | GET | `/api/admin/pros?status=pending` | Admin | List professionals |
 | PATCH | `/api/admin/pros/:id` | Admin | `{ "approvalStatus": "approved" }` or `"rejected"` |
+| GET | `/api/events` | Logged in | Phase 2: Server-Sent Events stream of change notices (section 17.1) |
 
 ### Member 2: Services and professional profile (`serviceController.js`, `serviceRoutes.js`)
 
@@ -320,16 +323,23 @@ FSAD-PBL-Service-Marketplace-/
 │   │   ├── authRoutes.js             Member 1
 │   │   ├── serviceRoutes.js          Member 2
 │   │   └── bookingRoutes.js          Member 3
-│   └── utils/assign.js               Member 3 (auto-assignment)
+│   └── utils/
+│       ├── assign.js                 Member 3 (auto-assignment)
+│       └── live.js                   Member 1, phase 2 (open SSE clients + notify)
 └── frontend/
     ├── package.json
     ├── index.html
     ├── vite.config.js                /api proxy to backend
+    ├── public/images/                phase 2: hero + one photo per category
     └── src/
         ├── main.js
         ├── App.js                    routes + navbar
         ├── api.js                    fetch wrapper (credentials: "include")
-        ├── AuthContext.js            Member 1
+        ├── AuthContext.js            Member 1 (+ EventSource in phase 2)
+        ├── theme.css                 shared styles
+        ├── components/
+        │   ├── ui.js                 shared helpers (useRemote, field, select, Access)
+        │   └── BookingList.js        Member 3 (shared by MyBookings and ProJobs)
         └── pages/
             ├── Login.js              Member 1
             ├── Register.js           Member 1 (customer or professional)
@@ -489,6 +499,7 @@ export default function Services() {
 | 2 | Each member builds their model, controller and routes | All endpoints work in Postman |
 | 3 | Each member builds their pages | All three flows work in the browser |
 | 4 | Test, fix, deploy | Manual test plan passes on the deployed app |
+| 5 | Phase 2: live updates + UI enhancement (section 17) | Tests 13 to 18 pass; every page uses the new UI |
 
 ## 14. Manual test plan
 
@@ -506,6 +517,12 @@ export default function Services() {
 | 10 | Professional declines | Booking moves to another free professional, or is cancelled |
 | 11 | Pay before completion, or pay twice | 409 |
 | 12 | Review twice | 409 |
+| 13 | Phase 2. Two browsers (customer, professional): professional declines a job | Customer's My bookings updates within 2 s without a refresh, with a toast |
+| 14 | Phase 2. Customer cancels a booking | Professional's job list updates within 2 s without a refresh |
+| 15 | Phase 2. Restart the backend while pages are open | `EventSource` reconnects and the lists catch up on their own |
+| 16 | Phase 2. Call `/api/events` while logged out | 401 |
+| 17 | Phase 2. "Sign out other devices", or admin approves a professional | The other browser updates its login state at once (no 15 s wait) |
+| 18 | Phase 2. OS "reduce motion" setting on | Pages work with no scroll or list animations |
 
 ## 15. Git workflow
 
@@ -518,4 +535,115 @@ export default function Services() {
 
 Hold-and-confirm, transactions, admin reassign and suspend, saved addresses, separate payment and
 review collections, real payments, refunds, complaints, invoices, earnings, analytics, chat,
-notifications, multiple cities.
+email / SMS / push notifications, multiple cities. (In-app live updates are planned for phase 2,
+section 17.)
+
+## 17. Phase 2: UI enhancement and live updates
+
+Goal: the app looks finished, and every open browser stays in sync without a manual refresh.
+Example: a professional declines or cancels a job, and the customer's "My bookings" page changes
+within a second, with a toast that says what happened.
+
+### 17.1 Live updates (Server-Sent Events)
+
+**Problem today.** Pages load their data once (`useRemote` in `components/ui.js`) and change only
+after "Refresh bookings". `AuthContext` re-checks `/api/auth/me` every 15 s, so even login changes
+show up late.
+
+**Choice: Server-Sent Events (SSE).**
+
+| Option | Verdict |
+|---|---|
+| Polling every few seconds | Simple, but laggy and sends many empty requests |
+| Socket.IO | Two-way, but adds a library on both sides and its own auth handshake; we only need server -> browser |
+| **SSE (chosen)** | Built into Express and the browser (`EventSource`), sends the auth cookie by itself, reconnects by itself, no library |
+
+**Backend.**
+
+- `utils/live.js` keeps `Map<userId, Set<res>>` of open streams, plus the set of admin ids.
+  Exports `addClient(user, res)` and `notify(userIds, type, data)`, which writes
+  `event: <type>\ndata: <json>\n\n` to every open stream of those users. Writes a `: ping` comment
+  every 25 s so proxies keep the connection open. Removes the stream on `req.on("close")`.
+- `GET /api/events` (`protect`): sets `Content-Type: text/event-stream`, `Cache-Control: no-cache`,
+  `Connection: keep-alive`, calls `res.flushHeaders()`, then `addClient(req.user, res)`.
+- An event carries only `{ id, status }`, never the full record. The browser re-fetches through
+  the normal protected API, so the access rules stay in one place.
+
+| Event | Sent to | Sent from |
+|---|---|---|
+| `booking` | the customer, the assigned professional (old **and** new one after a decline), all admins | `bookingController`: create, cancel, decline, status, pay, cash, review |
+| `session` | that user | `authController`: logout-others, admin approves or rejects a professional |
+| `catalog` | everyone connected (optional) | `serviceController`: admin adds or edits a service |
+
+**Frontend.**
+
+- `AuthContext` opens one `EventSource("/api/events")` while a user is logged in and closes it on
+  logout. It keeps a `versions` object (`{ booking: 0, catalog: 0 }`) and adds 1 to the matching
+  counter on each event. On a `session` event it calls its existing `sync()` at once.
+- `useRemote(path, version)` takes the counter as a dependency, so a page re-fetches when its
+  event arrives. After the first load it re-fetches **silently** (keeps the old data on screen
+  while loading) so cards do not flash.
+- After a reconnect (`onopen` following an error) bump every counter once, to catch events missed
+  while the server was down. If the stream ends with an error response (backend down behind the
+  proxy), the browser stops retrying, so `AuthContext` reconnects itself after 5 s.
+- Dev proxy: `vite.config.js` closes the browser side of a proxied response when the backend
+  side is cut off mid-response. Without this, a backend restart leaves the browser's stream
+  open but dead, and it never reconnects.
+- `BookingList` shows a toast when a booking changed because of **someone else**, for example
+  "Your AC General Service booking on 2026-12-05 was reassigned".
+
+**Limits (accepted).** Streams live in the memory of one server process; running several backend
+instances would need Redis pub/sub (out of scope). One stream per tab is well under the browser's
+HTTP/1.1 limit of 6 connections per host.
+
+### 17.2 UI libraries
+
+| Library | Used for | Why this one |
+|---|---|---|
+| `react-bootstrap` | `Modal` (confirm cancel / decline), `Toast`, `Badge`, `Placeholder` skeletons, `Offcanvas` mobile menu | React versions of the Bootstrap we already use; no second design system |
+| `motion` (Framer Motion) | Reveal on scroll (`whileInView`), page fade, cards animating in, out and between states (`AnimatePresence`, `layout`) | Works without JSX: `e(motion.div, { ... })` |
+| `bootstrap-icons` | Category, status and navbar icons | Plain CSS icon font, no React code |
+
+Rules: still no JSX; no CSS framework other than Bootstrap; wrap the app in
+`MotionConfig reducedMotion="user"` so the OS "reduce motion" setting turns animation off; each
+library must be explainable by the member whose pages use it. Check React 19 support when
+installing.
+
+### 17.3 Images
+
+- One photo per category in `frontend/public/images/` (`ac`, `cleaning`, `painting`, `plumbing`,
+  `electrical`, `appliance`) plus `hero.webp`. Free-licence sources (Unsplash or Pexels), credited
+  in the README.
+- `.webp`, about 1200 px wide, under about 150 KB each; `loading="lazy"`, real `alt` text, and a
+  fixed `aspect-ratio` so the page does not jump while images load.
+- A `categoryImage(category)` helper in `components/ui.js` maps a category to its file, so the
+  `Service` schema does not change. (Optional later: an `imageUrl` field on `Service`, Member 2.)
+
+### 17.4 Screen changes
+
+| Area | Change | Owner |
+|---|---|---|
+| Navbar (`App.js`) | Sticky; shrinks and gains a shadow after scrolling; `Offcanvas` menu on mobile; icons; small "live" dot while the event stream is open | Member 1 |
+| Global | Scroll to top on route change; page fade-in; back-to-top button; skeleton loaders instead of "Loading..."; visible focus styles | Member 1 |
+| Login / Register | Split layout with an image; show / hide password; inline field errors | Member 1 |
+| AdminPros | Counts at the top, status badges, toast after approve / reject, live refresh | Member 1 |
+| Home | Full-width hero image with the PIN search; "How it works" in 3 steps revealed on scroll; category grid with images | Member 2 |
+| Services | Image cards in a responsive grid, hover lift, price range, skeletons, friendly empty state | Member 2 |
+| ProProfile / AdminServices | Grouped form sections, toasts, icons | Member 2 |
+| BookService | Steps: service -> date and slot -> address; slot buttons instead of a select; summary card before booking | Member 3 |
+| MyBookings / ProJobs | Coloured status badges; stepper confirmed -> in progress -> completed -> paid; confirm modal for cancel and decline; toasts instead of alerts; cards animate on live changes; star-rating input | Member 3 |
+| AdminBookings | Filter by status, badges, live refresh | Member 3 |
+
+### 17.5 Stages (one small PR each)
+
+| # | Stage | Owner | Done when |
+|---|---|---|---|
+| 1 | Live channel: `utils/live.js`, `GET /api/events`, `EventSource` + `versions` in `AuthContext`, silent reload in `useRemote` | Member 1 | Test 16 passes; `curl -N` with a cookie shows pings |
+| 2 | Booking events: `notify` calls in `bookingController`, `BookingList` reloads on `booking` and shows a toast | Member 3 | Tests 13, 14, 15 pass |
+| 3 | Session events: logout-others and pro approval send `session` | Member 1 | Test 17 passes |
+| 4 | UI base: install the three libraries, `MotionConfig`, navbar, scroll to top, page fade, skeleton helper | Member 1 | All pages still work; test 18 passes |
+| 5 | Images and Home / Services cards | Member 2 | Lighthouse shows no layout shift from images |
+| 6 | Booking screens: badges, stepper, confirm modal, toasts, animated cards, star rating | Member 3 | Manual tests 9 to 14 still pass |
+| 7 | Remaining pages (auth, admin, profile) and a final accessibility pass | Each owner | Keyboard-only walk-through of every flow works |
+
+Stage 1 comes first because stages 2 and 3 depend on it; stage 4 unblocks stages 5 to 7.
