@@ -1,7 +1,14 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Toast, ToastContainer } from "react-bootstrap";
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.js";
 import { e, field, select, alert, money, todayIST, Access, useRemote } from "./ui.js";
+// What a live booking event means, for the toast (prd.md 17.1).
+const happened = { booked: "New booking", assigned: "New job assigned to you", cancelled: "Cancelled by the customer",
+  started: "Job started", completed: "Job completed", paid: "Paid online", cash: "Cash payment received", reviewed: "New review" };
+const describe = (event) => event.action === "declined"
+  ? (event.status === "cancelled" ? "Cancelled: no other professional was free" : "Moved to another professional")
+  : happened[event.action] || "Booking updated";
 function ReviewForm({ onSubmit, busy }) {
   const [rating, setRating] = useState("5");
   const [review, setReview] = useState("");
@@ -11,8 +18,16 @@ function ReviewForm({ onSubmit, busy }) {
     e("button", { className: "btn btn-outline-primary", disabled: busy }, "Submit review"));
 }
 export default function BookingList({ role, path, title }) {
-  const { user } = useAuth();
-  const { data, error, loading, reload } = useRemote(user?.role === role ? path : null);
+  const { user, versions, lastBooking } = useAuth();
+  // versions.booking goes up on every live booking event, so the list re-fetches by itself.
+  const { data, error, loading, reload } = useRemote(user?.role === role ? path : null, versions.booking);
+  // Toast for changes made by someone else (our own changes already show a message).
+  const [notice, setNotice] = useState(null);
+  const firstEvent = useRef(lastBooking); // ignore an event from before this page opened
+  useEffect(() => {
+    if (lastBooking && lastBooking !== firstEvent.current && lastBooking.by !== user?._id) setNotice(lastBooking);
+  }, [lastBooking]);
+  const noticed = notice && data.find((b) => b._id === notice.id);
   const [failure, setFailure] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,5 +68,9 @@ export default function BookingList({ role, path, title }) {
           role === "professional" && completed && unpaid && button("Mark cash received", "cash")),
         b.rating != null && e("p", null, "Rating: " + b.rating + "/5" + (b.review ? " · " + b.review : "")),
         role === "customer" && completed && b.rating == null && e(ReviewForm, { busy, onSubmit: (body) => act(b, "review", body) })));
-    })));
+    })),
+    e(ToastContainer, { position: "bottom-end", containerPosition: "fixed", className: "p-3 mb-5" },
+      notice && e(Toast, { key: notice.id + notice.action + notice.status, onClose: () => setNotice(null), autohide: true, delay: 6000 },
+        e(Toast.Header, null, e("i", { className: "bi bi-bell me-2", "aria-hidden": "true" }), e("strong", { className: "me-auto" }, "Booking update")),
+        e(Toast.Body, null, (noticed ? noticed.service?.name + ", " + noticed.date + ": " : "") + describe(notice)))));
 }

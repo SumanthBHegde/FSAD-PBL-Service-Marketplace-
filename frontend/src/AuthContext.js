@@ -42,6 +42,7 @@ export function AuthProvider({ children }) {
   // pages pass a counter to useRemote, which re-fetches when it changes.
   const [versions, setVersions] = useState({ booking: 0, catalog: 0 });
   const [live, setLive] = useState(false); // true while the event stream is open (navbar dot)
+  const [lastBooking, setLastBooking] = useState(null); // latest booking event, for toasts
   const userId = user?._id;
   useEffect(() => {
     if (!userId) return;
@@ -62,7 +63,7 @@ export function AuthProvider({ children }) {
         // backend restarting behind the Vite proxy); then we reconnect ourselves.
         if (source.readyState === EventSource.CLOSED) retry = setTimeout(connect, 5000);
       };
-      source.addEventListener("booking", () => bump("booking"));
+      source.addEventListener("booking", (event) => { setLastBooking(JSON.parse(event.data)); bump("booking"); });
       source.addEventListener("catalog", () => bump("catalog"));
     }
     connect();
@@ -72,6 +73,6 @@ export function AuthProvider({ children }) {
     await api("/api/auth/logout", { method: "POST" });
     setUser(null);
   }
-  return e(AuthContext.Provider, { value: { user, setUser, loading, logout, versions, live } }, children);
+  return e(AuthContext.Provider, { value: { user, setUser, loading, logout, versions, live, lastBooking } }, children);
 }
 export function useAuth() { return useContext(AuthContext); }
