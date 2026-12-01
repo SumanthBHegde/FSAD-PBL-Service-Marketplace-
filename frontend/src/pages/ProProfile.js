@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.js";
-import { e, field, alert, money, Access, useRemote } from "../components/ui.js";
+import { e, field, alert, badge, money, skeleton, Access, useRemote } from "../components/ui.js";
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export default function ProProfile() {
   const { user, setUser } = useAuth();
@@ -25,8 +25,8 @@ export default function ProProfile() {
     } catch (err) { setFailure(err.message); } finally { setBusy(false); }
   }
   return e(Access, { role: "professional" }, e("h2", null, "My professional profile"),
-    e("p", null, "Approval: " + (user?.approvalStatus || "pending")), alert(error || failure), alert(message, "success"),
-    loading ? e("p", null, "Loading…") : e("form", { onSubmit: submit },
+    e("p", null, "Approval: ", badge(user?.approvalStatus || "pending")), alert(error || failure), alert(message, "success"),
+    loading ? skeleton(4) : e("form", { onSubmit: submit },
       e("fieldset", { className: "mb-3" }, e("legend", { className: "h5" }, "Services and your prices"),
         !data.length && e("p", null, "No active services available."), data.map((s) => e("div", { key: s._id, className: "card p-3 mb-2" },
           e("label", null, e("input", { type: "checkbox", className: "form-check-input me-2", checked: Object.hasOwn(prices, s._id), onChange: (ev) => {

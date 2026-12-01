@@ -5,9 +5,16 @@ import { useAuth } from "../AuthContext.js";
 import { api } from "../api.js";
 export const e = React.createElement;
 export const categories = ["ac", "cleaning", "painting", "plumbing", "electrical", "appliance"];
+export const categoryLabel = (c) => c === "ac" ? "AC" : c[0].toUpperCase() + c.slice(1);
+// One illustration per category in frontend/public/images (prd.md 17.3).
+export const categoryImage = (c) => "/images/" + c + ".svg";
 export const slots = ["09-11", "11-13", "14-16", "16-18"];
 export const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 export const money = (value) => "₹" + Number(value).toLocaleString("en-IN");
+// Coloured label for booking and approval statuses: badge("in_progress") -> yellow "in progress".
+const tones = { confirmed: "info", in_progress: "warning", completed: "success", cancelled: "secondary",
+  pending: "warning", approved: "success", rejected: "danger" };
+export const badge = (status) => e("span", { className: "badge text-bg-" + (tones[status] || "light") }, status.replaceAll("_", " "));
 export const alert = (message, kind = "danger") => message && e("div", { className: "alert alert-" + kind, role: "alert" }, message);
 export function field(label, props) {
   return e("label", { className: "d-block mb-3" }, label, e("input", { className: "form-control", ...props }));

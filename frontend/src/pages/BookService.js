@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
-import { e, field, select, alert, money, slots, todayIST, Access, useRemote } from "../components/ui.js";
+import { e, field, select, alert, money, skeleton, slots, todayIST, Access, useRemote } from "../components/ui.js";
 export default function BookService() {
   const { serviceId } = useParams();
   const [params] = useSearchParams();
@@ -18,7 +18,7 @@ export default function BookService() {
     catch (err) { setFailure(err.message); } finally { setBusy(false); }
   }
   return e(Access, { role: "customer" }, e("h2", null, "Book a service"), alert(error || failure),
-    loading ? e("p", null, "Loading…") : !error && e("form", { onSubmit: submit, className: "col-md-6" },
+    loading ? skeleton(4) : !error && e("form", { onSubmit: submit, className: "col-md-6" },
       e("h3", { className: "h5" }, service.name), e("p", null, service.description),
       e("p", null, "An available professional is assigned automatically. Their price will be within " + money(service.minPrice) + " – " + money(service.maxPrice) + "."),
       field("Date (IST)", { type: "date", min: tomorrow.toISOString().slice(0, 10), value: form.date, required: true, onChange: change("date") }),

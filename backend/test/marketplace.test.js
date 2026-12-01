@@ -288,3 +288,16 @@ test("booking changes are pushed live only to the people involved", async () => 
   assert.deepEqual([declined.type, declined.id, declined.status, declined.by], ["booking", b._id, "confirmed", String(pro._id)]);
   for (const stream of Object.values(streams)) stream.close();
 });
+
+test("approval and signing out other devices push a session event", async () => {
+  const proStream = await listen(pending);
+  const customerStream = await listen(customer);
+  const otherStream = await listen(other);
+  assert.equal((await request("/admin/pros/" + pending._id, admin, "PATCH", { approvalStatus: "approved" })).status, 200);
+  assert.equal((await request("/auth/logout-others", customer, "POST")).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.deepEqual(proStream.events.map((event) => event.type), ["session"]);
+  assert.deepEqual(customerStream.events.map((event) => event.type), ["session"]);
+  assert.deepEqual(otherStream.events, []);
+  for (const stream of [proStream, customerStream, otherStream]) stream.close();
+});

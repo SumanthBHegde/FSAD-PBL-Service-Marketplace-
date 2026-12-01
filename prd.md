@@ -615,11 +615,12 @@ installing.
 
 ### 17.3 Images
 
-- One photo per category in `frontend/public/images/` (`ac`, `cleaning`, `painting`, `plumbing`,
-  `electrical`, `appliance`) plus `hero.webp`. Free-licence sources (Unsplash or Pexels), credited
-  in the README.
-- `.webp`, about 1200 px wide, under about 150 KB each; `loading="lazy"`, real `alt` text, and a
-  fixed `aspect-ratio` so the page does not jump while images load.
+- One flat SVG illustration per category in `frontend/public/images/` (`ac`, `cleaning`,
+  `painting`, `plumbing`, `electrical`, `appliance`) plus `hero.svg`, drawn for this project in the
+  site palette (no downloads, no licence or credit needed, about 1 KB each).
+- `width` / `height` set and a fixed `aspect-ratio: 4 / 3`, so the page does not jump while images
+  load; `loading="lazy"` below the fold. The pictures sit next to their text label, so they are
+  decorative and use `alt=""`.
 - A `categoryImage(category)` helper in `components/ui.js` maps a category to its file, so the
   `Service` schema does not change. (Optional later: an `imageUrl` field on `Service`, Member 2.)
 
@@ -651,3 +652,10 @@ installing.
 | 7 | Remaining pages (auth, admin, profile) and a final accessibility pass | Each owner | Keyboard-only walk-through of every flow works |
 
 Stage 1 comes first because stages 2 and 3 depend on it; stage 4 unblocks stages 5 to 7.
+
+**As built.** Stages 1, 4 and 2 shipped as separate PRs. Stages 3, 5, 6 and 7 were then combined
+into one minimal change: session events, the SVG images and landing page, status badges
+(`badge()` in `ui.js`), a confirm dialog before cancel and decline, and skeletons instead of
+"Loading..." on every page. Left out on purpose to keep the code small: the booking progress
+stepper, star-rating input, step-by-step BookService with slot buttons, split-layout Login /
+Register with show / hide password, and admin counts and filters.
