@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.js";
-import { Access, useRemote, skeleton } from "../components/ui.js";
+import { Access, useRemote, skeleton, badge } from "../components/ui.js";
 
 const e = React.createElement;
 
@@ -39,7 +39,7 @@ export default function AdminPros() {
             e("td", null, p.email),
             e("td", null, p.phone),
             e("td", null, (p.experienceYears ?? 0) + " yrs"),
-            e("td", null, p.approvalStatus),
+            e("td", null, badge(p.approvalStatus)),
             e(
               "td",
               null,

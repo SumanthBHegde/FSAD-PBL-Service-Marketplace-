@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.js";
-import { e, categories, field, select, alert, money, Access, useRemote } from "../components/ui.js";
+import { e, categories, field, select, alert, money, skeleton, Access, useRemote } from "../components/ui.js";
 const empty = { name: "", category: "ac", description: "", minPrice: "", maxPrice: "", isActive: true };
 export default function AdminServices() {
   const { user } = useAuth();
@@ -32,7 +32,7 @@ export default function AdminServices() {
         onChange: (ev) => setForm({ ...form, isActive: ev.target.checked }) }), "Active"),
       e("div", null, e("button", { className: "btn btn-primary me-2", disabled: busy }, busy ? "Saving…" : "Save service"),
         id && e("button", { type: "button", className: "btn btn-secondary", onClick: () => { setId(""); setForm(empty); } }, "Cancel edit"))),
-    loading ? e("p", null, "Loading…") : e("div", { className: "list-group" }, !data.length && e("p", null, "No services yet."), data.map((s) =>
+    loading ? skeleton(4) : e("div", { className: "list-group" }, !data.length && e("p", null, "No services yet."), data.map((s) =>
       e("div", { key: s._id, className: "list-group-item d-flex justify-content-between align-items-center" },
         e("span", null, s.name + " · " + money(s.minPrice) + " – " + money(s.maxPrice) + (s.isActive ? "" : " · Inactive")),
         e("button", { className: "btn btn-outline-primary", disabled: busy, onClick: () => {

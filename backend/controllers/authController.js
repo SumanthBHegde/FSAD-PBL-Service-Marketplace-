@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import { addClient } from "../utils/live.js";
+import { addClient, notify } from "../utils/live.js";
 
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
@@ -87,6 +87,7 @@ export async function logoutOthers(req, res) {
   const result = await User.updateOne({ _id: req.user._id, "sessions.sid": req.sid },
     { $pull: { sessions: { sid: { $ne: req.sid } } } });
   if (!result.matchedCount) return res.status(401).json({ message: "Please log in again" });
+  notify([req.user._id], "session"); // the signed-out devices re-check /me and log out at once
   res.json({ message: "Other devices signed out" });
 }
 
@@ -133,5 +134,6 @@ export async function setApproval(req, res) {
     { new: true }
   );
   if (!pro) return res.status(404).json({ message: "Professional not found" });
+  notify([pro._id], "session"); // the professional's open pages pick up the new status at once
   res.json(pro);
 }
