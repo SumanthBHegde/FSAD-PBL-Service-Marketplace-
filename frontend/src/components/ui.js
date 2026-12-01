@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Placeholder } from "react-bootstrap";
 import { useAuth } from "../AuthContext.js";
 import { api } from "../api.js";
 export const e = React.createElement;
@@ -18,7 +19,7 @@ export function select(label, props, values) {
 export function Access({ role, children }) {
   const location = useLocation();
   const { user, loading } = useAuth();
-  if (loading) return e("p", null, "Restoring session…");
+  if (loading) return skeleton(2);
   if (!user) return e("p", null, e(Link, { to: "/login", state: { from: location.pathname + location.search } }, "Log in"), " to continue.");
   if (user.role !== role) return alert("This page is for " + role + " accounts.");
   return children;
@@ -44,4 +45,21 @@ export function useRemote(path, liveVersion = 0) {
     return () => { current = false; };
   }, [path, version, liveVersion]);
   return { data, error, loading, reload };
+}
+// Grey "glowing" bars shown while data loads: skeleton(3) gives three lines.
+export function skeleton(lines = 3) {
+  return e("div", { "aria-busy": "true", "aria-label": "Loading" },
+    Array.from({ length: lines }, (_, i) =>
+      e(Placeholder, { key: i, as: "p", animation: "glow" }, e(Placeholder, { xs: [10, 7, 5][i % 3] }))));
+}
+// True once the page is scrolled more than px pixels (navbar shrink, back-to-top button).
+export function useScrolledPast(px) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const check = () => setPast(window.scrollY > px);
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, [px]);
+  return past;
 }

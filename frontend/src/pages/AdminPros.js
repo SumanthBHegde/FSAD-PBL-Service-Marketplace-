@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.js";
-import { Access, useRemote } from "../components/ui.js";
+import { Access, useRemote, skeleton } from "../components/ui.js";
 
 const e = React.createElement;
 
@@ -23,7 +23,7 @@ export default function AdminPros() {
     { role: "admin" },
     e("h2", null, "Professionals"),
     (error || loadError) && e("div", { className: "alert alert-danger", role: "alert" }, error || loadError),
-    loading && e("p", null, "Loading professionals…"),
+    loading && skeleton(3),
     e(
       "table",
       { className: "table" },
