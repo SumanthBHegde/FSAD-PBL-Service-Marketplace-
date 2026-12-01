@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
@@ -25,6 +27,15 @@ app.use("/api", bookingRoutes);
 app.use("/api", (req, res) => {
   res.status(404).json({ message: "Route not found" });
 });
+
+// Docker image / production: serve the built React app from this server, so the pages and /api
+// share one origin. Any other path gets index.html and React Router shows the right page.
+// In development frontend/dist does not exist and Vite serves the pages instead.
+const dist = fileURLToPath(new URL("../frontend/dist", import.meta.url));
+if (existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get(/.*/, (req, res) => res.sendFile("index.html", { root: dist }));
+}
 
 app.use((err, req, res, next) => {
   if (err.name === "VersionError") return res.status(409).json({ message: "This record changed. Reload it and try again" });

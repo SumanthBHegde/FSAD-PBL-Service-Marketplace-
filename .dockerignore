@@ -1,0 +1,11 @@
+# Keep secrets, local installs and dev-only files out of the image.
+**/node_modules
+**/.env
+**/dist
+**/*.log
+.git
+.github
+.claude
+.playwright-mcp
+backend/test
+CLAUDE.md
