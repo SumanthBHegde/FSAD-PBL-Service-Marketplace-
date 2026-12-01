@@ -247,3 +247,44 @@ test("PIN search only lists services with a matching eligible offer", async () =
   await User.updateOne({ _id: pro2._id }, { "services.0.price": 999 });
   assert.equal((await request("/services?pincode=560001")).body.length, 0);
 });
+
+// Opens /api/events as user and collects the events that arrive: { type, ...data }.
+async function listen(user) {
+  const controller = new AbortController();
+  const response = await fetch(base + "/api/events", { headers: user ? { Cookie: "token=" + token(user) } : {}, signal: controller.signal });
+  const events = [];
+  (async () => {
+    const decoder = new TextDecoder();
+    let text = "";
+    try {
+      for await (const chunk of response.body) {
+        text += decoder.decode(chunk, { stream: true });
+        const blocks = text.split("\n\n"); text = blocks.pop();
+        for (const block of blocks) {
+          const type = block.match(/^event: (.*)$/m)?.[1];
+          if (type) events.push({ type, ...JSON.parse(block.match(/^data: (.*)$/m)[1]) });
+        }
+      }
+    } catch {} // aborted by close()
+  })();
+  return { status: response.status, events, close: () => controller.abort() };
+}
+
+test("booking changes are pushed live only to the people involved", async () => {
+  assert.equal((await listen(null)).status, 401);
+  const users = { customer, pro, pro2, admin, other };
+  const streams = {};
+  for (const [name, user] of Object.entries(users)) streams[name] = await listen(user);
+  const b = (await book()).body; // assigned to pro
+  assert.equal((await job(b._id, "decline")).body.professional._id, String(pro2._id));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const actions = (name) => streams[name].events.map((event) => event.action);
+  assert.deepEqual(actions("customer"), ["booked", "declined"]);
+  assert.deepEqual(actions("pro"), ["booked", "declined"]);
+  assert.deepEqual(actions("pro2"), ["assigned"]);
+  assert.deepEqual(actions("admin"), ["booked", "declined"]);
+  assert.deepEqual(actions("other"), []);
+  const declined = streams.customer.events[1];
+  assert.deepEqual([declined.type, declined.id, declined.status, declined.by], ["booking", b._id, "confirmed", String(pro._id)]);
+  for (const stream of Object.values(streams)) stream.close();
+});

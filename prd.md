@@ -566,8 +566,12 @@ show up late.
   every 25 s so proxies keep the connection open. Removes the stream on `req.on("close")`.
 - `GET /api/events` (`protect`): sets `Content-Type: text/event-stream`, `Cache-Control: no-cache`,
   `Connection: keep-alive`, calls `res.flushHeaders()`, then `addClient(req.user, res)`.
-- An event carries only `{ id, status }`, never the full record. The browser re-fetches through
-  the normal protected API, so the access rules stay in one place.
+- An event carries only `{ id, status, action, by }`, never the full record. `action` says what
+  happened (`booked`, `assigned`, `cancelled`, `declined`, `started`, `completed`, `paid`, `cash`,
+  `reviewed`); `by` is the user who did it, so a page skips the toast for its own changes. The
+  browser re-fetches through the normal protected API, so the access rules stay in one place.
+- On a decline, the customer, the professional who declined and admins get `declined`; the newly
+  assigned professional gets `assigned`.
 
 | Event | Sent to | Sent from |
 |---|---|---|

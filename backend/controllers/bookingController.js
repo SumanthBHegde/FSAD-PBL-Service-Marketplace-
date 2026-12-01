@@ -4,12 +4,18 @@ import Service from "../models/Service.js";
 import User from "../models/User.js";
 import { findCandidates, priceOf } from "../utils/assign.js";
 import { todayIST, validDate } from "../utils/dates.js";
+import { notify } from "../utils/live.js";
 
 const details = [
   { path: "service", select: "name category" },
   { path: "professional", select: "name phone" },
   { path: "customer", select: "name phone" }
 ];
+// Live updates (prd.md 17.1): tell the people who can see this booking that it changed.
+// Call it before populate(), while customer and professional are still plain ids.
+function announce(req, booking, action, to = [booking.customer, booking.professional, "admins"]) {
+  notify(to, "booking", { id: booking._id, status: booking.status, action, by: req.user._id });
+}
 const conflict = (res) => res.status(409).json({ message: "Booking is no longer eligible for this action" });
 function eligibleCandidates(candidates, service) {
   // Admin range edits must not result in new bookings outside the current range.
@@ -29,6 +35,7 @@ export async function createBooking(req, res) {
     try {
       const booking = await Booking.create({ customer: req.user._id, professional: pro._id, service: serviceId,
         date, slot, address: address.trim(), pincode, price: priceOf(pro, serviceId) });
+      announce(req, booking, "booked");
       return res.status(201).json(await booking.populate(details));
     } catch (err) {
       if (err.code !== 11000) throw err;
@@ -43,12 +50,14 @@ export async function cancelBooking(req, res) {
   const booking = await Booking.findOneAndUpdate({ _id: req.params.id, customer: req.user._id,
     status: "confirmed", date: { $gt: todayIST() } }, { $set: { status: "cancelled", active: false } }, { new: true });
   if (!booking) return conflict(res);
+  announce(req, booking, "cancelled");
   res.json(booking);
 }
 export async function payBooking(req, res) {
   const booking = await Booking.findOneAndUpdate({ _id: req.params.id, customer: req.user._id,
     status: "completed", paymentStatus: "unpaid" }, { $set: { paymentStatus: "paid", paymentMethod: "online" } }, { new: true });
   if (!booking) return conflict(res);
+  announce(req, booking, "paid");
   res.json(booking);
 }
 export async function reviewBooking(req, res) {
@@ -59,6 +68,7 @@ export async function reviewBooking(req, res) {
   const booking = await Booking.findOneAndUpdate({ _id: req.params.id, customer: req.user._id,
     status: "completed", rating: { $exists: false } }, { $set: { rating, review: review.trim() } }, { new: true });
   if (!booking) return conflict(res);
+  announce(req, booking, "reviewed");
   await User.updateOne({ _id: booking.professional }, { $inc: { ratingSum: rating, ratingCount: 1 } });
   res.json(booking);
 }
@@ -71,6 +81,7 @@ export async function updateJobStatus(req, res) {
   const booking = await Booking.findOneAndUpdate({ _id: req.params.id, professional: req.user._id,
     status: status === "in_progress" ? "confirmed" : "in_progress" }, { $set: { status } }, { new: true });
   if (!booking) return conflict(res);
+  announce(req, booking, status === "in_progress" ? "started" : "completed");
   res.json(booking);
 }
 export async function declineJob(req, res) {
@@ -86,6 +97,8 @@ export async function declineJob(req, res) {
       const updated = await Booking.findOneAndUpdate(filter, { $set: { professional: pro._id,
         price: priceOf(pro, booking.service), declinedBy } }, { new: true });
       if (!updated) return conflict(res);
+      announce(req, updated, "declined", [updated.customer, req.user._id, "admins"]);
+      announce(req, updated, "assigned", [updated.professional]);
       return res.json(await updated.populate(details));
     } catch (err) {
       if (err.code !== 11000) throw err;
@@ -93,12 +106,14 @@ export async function declineJob(req, res) {
   }
   const cancelled = await Booking.findOneAndUpdate(filter, { $set: { declinedBy, status: "cancelled", active: false } }, { new: true });
   if (!cancelled) return conflict(res);
+  announce(req, cancelled, "declined");
   res.json(cancelled);
 }
 export async function markCashReceived(req, res) {
   const booking = await Booking.findOneAndUpdate({ _id: req.params.id, professional: req.user._id,
     status: "completed", paymentStatus: "unpaid" }, { $set: { paymentStatus: "paid", paymentMethod: "cash" } }, { new: true });
   if (!booking) return conflict(res);
+  announce(req, booking, "cash");
   res.json(booking);
 }
 export async function allBookings(req, res) {
